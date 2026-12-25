@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lip sync dubbing</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#eef1f0, #101615);
+  --panel: light-dark(#ffffff, #19211f);
+  --line: light-dark(#cdd6d3, #33403d);
+  --text: light-dark(#14211e, #e6eeeb);
+  --soft: light-dark(#53645f, #9db0aa);
+  --main: light-dark(#0b6b57, #4fc7a8);
+  --on-main: light-dark(#ffffff, #06231c);
+  --tint: light-dark(#dcefe9, #1d3a33);
+  --bad: light-dark(#a32a1c, #ff9a8b);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.5 system-ui, "Noto Sans", "Nirmala UI", sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 18px; margin: 0 0 12px; }
+p { margin: 0; }
+.soft { color: var(--soft); }
+.small { font-size: 14px; }
+.layout { display: grid; gap: 24px; margin-top: 24px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 880px) { .layout { grid-template-columns: 380px minmax(0, 1fr); align-items: start; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+form { display: grid; gap: 20px; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+label.field, legend { display: block; font-weight: 600; margin-bottom: 6px; padding: 0; }
+select, input[type=file] { width: 100%; font: inherit; color: inherit; background: var(--bg);
+  border: 1px solid var(--line); border-radius: 6px; padding: 9px 10px; }
+.langs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lang { display: flex; gap: 8px; align-items: center; min-height: 48px; padding: 6px 10px;
+  border: 1px solid var(--line); border-radius: 6px; cursor: pointer; line-height: 1.25; }
+.lang:has(:checked) { border-color: var(--main); background: var(--tint); }
+.lang:has(:disabled) { opacity: .5; cursor: not-allowed; }
+.lang small { display: block; color: var(--soft); }
+input[type=checkbox] { accent-color: var(--main); width: 18px; height: 18px; flex: none; margin: 0; }
+.consent { display: flex; gap: 10px; align-items: flex-start; }
+.consent input { margin-top: 3px; }
+button { font: inherit; font-weight: 600; min-height: 44px; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--line); background: transparent; color: inherit; padding: 8px 14px; }
+button.main { background: var(--main); border-color: var(--main); color: var(--on-main); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button[aria-pressed=true] { background: var(--tint); border-color: var(--main); }
+:focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
+.error { color: var(--bad); }
+progress { width: 100%; height: 10px; accent-color: var(--main); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.between { justify-content: space-between; }
+.stack { display: grid; gap: 14px; }
+.stage { position: relative; background: #000; border-radius: 8px; overflow: hidden; }
+.stage video { display: block; width: 100%; max-height: 62vh; }
+a { color: var(--main); }
+.jobs { list-style: none; margin: 0; padding: 0; }
+.jobs li + li { border-top: 1px solid var(--line); }
+.jobs button { width: 100%; border: 0; border-radius: 0; text-align: left; font-weight: 400;
+  display: flex; justify-content: space-between; gap: 12px; padding: 10px 4px; }
+.jobs span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Lip sync dubbing</h1>
+  <p class="soft">Dub a talking video into Indian languages, in the speaker's own voice, with matching lips.</p>
+
+  <div class="layout">
+    <form class="panel" id="form">
+      <div>
+        <label class="field" for="video">Video</label>
+        <input type="file" id="video" accept="video/*" required>
+        <p class="small soft" id="limits"></p>
+      </div>
+      <div>
+        <label class="field" for="source">Spoken language</label>
+        <select id="source"></select>
+      </div>
+      <fieldset>
+        <legend id="targets-label">Dub into</legend>
+        <div class="langs" id="targets"></div>
+      </fieldset>
+      <div>
+        <label class="field" for="register">Speaking style</label>
+        <select id="register"></select>
+      </div>
+      <label class="consent">
+        <input type="checkbox" id="consent" required>
+        <span class="small">The person in this video agreed to have their voice cloned and their lips changed.</span>
+      </label>
+      <p class="small soft" id="cost" aria-live="polite"></p>
+      <p class="error" id="form-error" role="alert" hidden></p>
+      <button class="main" id="submit">Dub video</button>
+    </form>
+
+    <div class="stack">
+      <section class="panel stack" id="current" aria-live="polite">
+        <div>
+          <h2 id="title">No video yet</h2>
+          <p class="soft" id="message">Choose a clip of one person facing the camera. Your dub will play here.</p>
+        </div>
+        <progress id="bar" max="1" value="0" aria-label="Dubbing progress" hidden></progress>
+        <div class="stack" id="result" hidden>
+          <div class="row" id="tabs" role="group" aria-label="Language"></div>
+          <div class="stage">
+            <video id="player" controls playsinline></video>
+          </div>
+          <div class="row between">
+            <div class="row" role="group" aria-label="Version">
+              <button type="button" id="show-original">Original</button>
+              <button type="button" id="show-dub">Dubbed</button>
+            </div>
+            <div class="row small" id="downloads"></div>
+          </div>
+          <p class="small soft" id="notes"></p>
+        </div>
+      </section>
+      <section class="panel" id="history" hidden>
+        <h2>Recent videos</h2>
+        <ul class="jobs" id="jobs"></ul>
+      </section>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const NATIVE = { "hi-IN": "हिन्दी", "ta-IN": "தமிழ்", "te-IN": "తెలుగు", "bn-IN": "বাংলা", "gu-IN": "ગુજરાતી",
+  "kn-IN": "ಕನ್ನಡ", "ml-IN": "മലയാളം", "mr-IN": "मराठी", "or-IN": "ଓଡ଼ିଆ", "pa-IN": "ਪੰਜਾਬੀ", "as-IN": "অসমীয়া", "en-IN": "English" };
+const STYLES = { "auto": "Automatic", "modern-colloquial": "Everyday, modern", "classic-colloquial": "Everyday, classic",
+  "common-indic": "Common Indic words", "formal": "Formal", "academic": "Academic" };
+let config, job, language, version = "dub", seconds = 0, timer;
+
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+const chosen = () => [...document.querySelectorAll("#targets input:checked")].map(i => i.value);
+const fileUrl = (name, download) =>
+  `/api/jobs/${job.id}/files/${name}${download ? "?download=true" : ""}`;
+
+async function api(path, options) {
+  const response = await fetch(path, options);
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(typeof body.detail === "string" ? body.detail : `The server returned an error (${response.status}).`);
+  }
+  return body;
+}
+
+function refreshForm() {
+  const count = chosen().length;
+  const source = $("source").value;
+  for (const input of document.querySelectorAll("#targets input")) {
+    if (input.value === source) input.checked = false;
+    input.disabled = input.value === source || (!input.checked && count >= config.max_targets);
+  }
+  const languages = chosen().length;
+  if (!seconds || !languages) { $("cost").textContent = ""; return; }
+  const rupees = Math.ceil(seconds) / 60 * config.rupees_per_minute * languages;
+  $("cost").textContent = `Uses about ₹${rupees.toFixed(2)} of Sarvam credit, before GST.`;
+}
+
+function showError(message) {
+  $("form-error").textContent = message;
+  $("form-error").hidden = !message;
+}
+
+function play(next) {
+  const player = $("player");
+  const time = player.currentTime, playing = !player.paused && !player.ended;
+  version = next;
+  const result = job.results.find(r => r.language === language);
+  player.replaceChildren();
+  player.src = fileUrl(version === "dub" ? result.video : "original.mp4");
+  if (version === "dub" && result.subtitles_vtt) {
+    player.append(el("track", { kind: "subtitles", label: result.name, srclang: language.slice(0, 2),
+      src: fileUrl(result.subtitles_vtt), default: true }));
+  }
+  player.onloadedmetadata = () => {
+    player.currentTime = Math.min(time, player.duration || 0);
+    if (playing) player.play();
+  };
+  $("show-original").setAttribute("aria-pressed", version === "original");
+  $("show-dub").setAttribute("aria-pressed", version === "dub");
+}
+
+function showLanguage(code) {
+  language = code;
+  const result = job.results.find(r => r.language === code);
+  $("tabs").replaceChildren(...job.results.map(r => {
+    const button = el("button", { type: "button", textContent: NATIVE[r.language], title: r.name,
+      onclick: () => showLanguage(r.language) });
+    button.setAttribute("aria-pressed", r.language === code);
+    return button;
+  }));
+  const link = (name, text) => el("a", { href: fileUrl(name, true), textContent: text });
+  $("downloads").replaceChildren(link(result.video, "Dubbed video"), link(result.comparison, "Side by side"),
+    ...(result.subtitles_srt ? [link(result.subtitles_srt, "Subtitles")] : []));
+  const notes = ["AI-generated voice" + (result.lipsynced ? " and lip movements." : ". Lip sync is off.")];
+  if (result.speech_match !== null) {
+    notes.push(`Speech check: ${Math.round(result.speech_match * 100)}% of the dub matched its subtitles when transcribed.`);
+  }
+  $("notes").textContent = notes.join(" ");
+  play(version);
+}
+
+function showJob(next) {
+  const changed = !job || job.id !== next.id || job.status !== next.status;
+  job = next;
+  const active = job.status === "queued" || job.status === "running";
+  $("title").textContent = job.name;
+  $("message").textContent = job.status === "failed" ? job.error : active ? job.message : "";
+  $("message").className = job.status === "failed" ? "error" : "soft";
+  $("bar").hidden = !active;
+  $("bar").value = job.progress;
+  $("result").hidden = job.status !== "done";
+  if (changed) {
+    $("player").pause();
+    if (job.status === "done") {
+      version = "dub";
+      showLanguage(job.results[0].language);
+      const missing = job.targets.filter(t => !job.results.some(r => r.language === t));
+      if (missing.length) $("message").textContent = `Sarvam could not dub: ${missing.map(t => config.targets[t]).join(", ")}.`;
+    }
+    refreshHistory();
+  }
+  clearTimeout(timer);
+  if (active) timer = setTimeout(poll, 2000);
+}
+
+async function poll() {
+  const id = job.id;
+  try {
+    const next = await api(`/api/jobs/${id}`);
+    if (job.id === id) showJob(next);
+  } catch {
+    $("message").textContent = "Lost the connection to the server. Trying again.";
+    timer = setTimeout(poll, 5000);
+  }
+}
+
+async function refreshHistory() {
+  const jobs = await api("/api/jobs");
+  $("history").hidden = !jobs.length;
+  const label = { queued: "Waiting", running: "Working", done: "Ready", failed: "Failed" };
+  $("jobs").replaceChildren(...jobs.map(j => el("li", {}, el("button", { type: "button", onclick: () => showJob(j) },
+    el("span", { textContent: j.name }), el("span", { className: "soft", textContent: label[j.status] })))));
+  return jobs;
+}
+
+$("video").onchange = () => {
+  seconds = 0;
+  showError("");
+  refreshForm();
+  const file = $("video").files[0];
+  if (!file) return;
+  const probe = el("video", { preload: "metadata", src: URL.createObjectURL(file) });
+  probe.onloadedmetadata = () => {
+    seconds = probe.duration;
+    URL.revokeObjectURL(probe.src);
+    if (seconds > config.max_seconds) showError(`This video is longer than ${config.max_seconds} seconds.`);
+    refreshForm();
+  };
+};
+
+$("form").onsubmit = async event => {
+  event.preventDefault();
+  if (!chosen().length) return showError("Choose at least one language to dub into.");
+  showError("");
+  const data = new FormData();
+  data.append("video", $("video").files[0]);
+  data.append("source", $("source").value);
+  data.append("register", $("register").value);
+  data.append("consent", $("consent").checked);
+  chosen().forEach(code => data.append("targets", code));
+  $("submit").disabled = true;
+  $("submit").textContent = "Uploading";
+  try {
+    showJob(await api("/api/jobs", { method: "POST", body: data }));
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    $("submit").disabled = !config.has_key;
+    $("submit").textContent = "Dub video";
+  }
+};
+$("show-original").onclick = () => play("original");
+$("show-dub").onclick = () => play("dub");
+
+(async () => {
+  config = await api("/api/config");
+  $("source").append(...Object.entries(config.sources).map(([value, text]) => new Option(text, value)));
+  $("register").append(...config.registers.map(value => new Option(STYLES[value], value)));
+  $("register").value = "modern-colloquial";
+  $("targets").append(...Object.entries(config.targets).map(([code, name]) =>
+    el("label", { className: "lang" }, el("input", { type: "checkbox", value: code }),
+      el("span", {}, NATIVE[code], ...(NATIVE[code] === name ? [] : [el("small", { textContent: name })])))));
+  $("limits").textContent = `One person facing the camera, up to ${config.max_seconds} seconds.`;
+  $("targets-label").textContent = `Dub into (up to ${config.max_targets})`;
+  document.querySelector('#targets input[value="hi-IN"]').checked = true;
+  $("source").onchange = $("targets").onchange = refreshForm;
+  if (!config.has_key) {
+    $("submit").disabled = true;
+    showError("Add SARVAM_API_KEY to the .env file, then restart the server.");
+  }
+  const jobs = await refreshHistory();
+  if (jobs.length) showJob(jobs[0]);
+  refreshForm();
+})().catch(error => showError(error.message));
+</script>
+</body>
+</html>

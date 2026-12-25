@@ -1,0 +1,10 @@
+# Needed for lip sync, on a machine with an NVIDIA GPU.
+-r requirements.txt
+accelerate>=1.0
+diffusers>=0.32
+huggingface_hub>=0.30
+mediapipe>=0.10.21
+numpy>=1.26
+opencv-python-headless>=4.9
+torch>=2.4
+transformers>=4.48
