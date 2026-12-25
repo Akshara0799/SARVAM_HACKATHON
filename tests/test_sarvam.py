@@ -4,6 +4,7 @@ import json
 
 import httpx
 import pytest
+from pydantic import ValidationError
 from sarvamai import SarvamAI
 
 from lipdub import sarvam
@@ -11,10 +12,11 @@ from lipdub.sarvam import DubbingError, SarvamDubber
 
 
 class FakeSarvam:
-    def __init__(self, statuses, exports, create_status=200):
+    def __init__(self, statuses, exports, create_status=200, start_data=None):
         self.statuses = list(statuses)
         self.exports = exports
         self.create_status = create_status
+        self.start_data = start_data or {"job_id": "dub_1", "status": "queued"}
         self.requests = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -26,7 +28,7 @@ class FakeSarvam:
             request.read()
             return httpx.Response(201)
         if path.endswith("/start"):
-            data = {"job_id": "dub_1", "status": "queued"}
+            data = self.start_data
         elif path.endswith("/live-status"):
             status = self.statuses.pop(0) if len(self.statuses) > 1 else self.statuses[0]
             data = {"job_id": "dub_1", "progress": 50, "error_message": None, **status}
@@ -90,6 +92,32 @@ def test_dub_uploads_waits_and_downloads(video, tmp_path, monkeypatch):
     for request in fake.requests:
         if request.url.host in ("upload.test", "files.test"):
             assert "secret" not in str(request.headers)
+
+
+def test_submitted_start_response_without_job_id_continues_with_created_id(
+    video, tmp_path, monkeypatch
+):
+    fake = FakeSarvam(
+        [{"status": "completed"}],
+        all_exports("hi-IN"),
+        start_data={"project_id": "project_1", "task_submitted": True},
+    )
+    result = make(fake, monkeypatch).dub(video, tmp_path / "out", ["hi-IN"], "en-IN")
+
+    assert set(result) == {"hi-IN"}
+    assert (tmp_path / "out" / "sarvam_job_id.txt").read_text() == "dub_1"
+
+
+def test_unaccepted_start_response_validation_is_not_suppressed(video, tmp_path, monkeypatch):
+    fake = FakeSarvam(
+        [{"status": "completed"}],
+        all_exports("hi-IN"),
+        start_data={"project_id": "project_1", "task_submitted": False},
+    )
+
+    with pytest.raises(ValidationError):
+        make(fake, monkeypatch).dub(video, tmp_path / "out", ["hi-IN"], "en-IN")
+    assert (tmp_path / "out" / "sarvam_job_id.txt").read_text() == "dub_1"
 
 
 def test_waits_for_every_export(video, tmp_path, monkeypatch):

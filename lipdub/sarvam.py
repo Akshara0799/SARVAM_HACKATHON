@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
+from pydantic import ValidationError
 from sarvamai import SarvamAI
 from sarvamai.core.api_error import ApiError
 
@@ -20,6 +21,31 @@ from .languages import check_languages
 EXPORTS = {"audio": "dub.wav", "audio_vocals": "voice.wav", "srt": "subtitles.srt"}
 
 Progress = Callable[[float, str], None]
+
+
+def _start_was_submitted(error: ValidationError) -> bool:
+    """Recognize an accepted start response that the SDK's response model rejects."""
+    details = error.errors()
+    allowed_missing_fields = {("data", "job_id"), ("data", "status")}
+    locations = [detail.get("loc") for detail in details]
+    if (
+        not details
+        or len(details) > len(allowed_missing_fields)
+        or len(set(locations)) != len(locations)
+        or any(
+            detail.get("type") != "missing" or detail.get("loc") not in allowed_missing_fields
+            for detail in details
+        )
+    ):
+        return False
+    response_data = details[0].get("input")
+    return (
+        isinstance(response_data, dict)
+        and isinstance(response_data.get("project_id"), str)
+        and bool(response_data["project_id"])
+        and response_data.get("task_submitted") is True
+        and all(detail.get("input") == response_data for detail in details)
+    )
 
 
 class DubbingError(RuntimeError):
@@ -79,17 +105,14 @@ class SarvamDubber:
         """Dub into every target language with one job. Returns the languages that worked."""
         check_languages(source, targets)
         try:
-            job_id = self._start(video, targets, source, register, progress)
-            # Written at once, so that a crash never loses a job that was paid for.
-            out_dir.mkdir(parents=True, exist_ok=True)
-            (out_dir / "sarvam_job_id.txt").write_text(job_id)
+            job_id = self._start(video, out_dir, targets, source, register, progress)
             return self.collect(job_id, out_dir, targets, progress)
         except ApiError as error:
             raise DubbingError(explain(error)) from error
         except httpx.HTTPError as error:
             raise DubbingError(f"Lost the connection to Sarvam: {error}") from error
 
-    def _start(self, video, targets, source, register, progress) -> str:
+    def _start(self, video, out_dir, targets, source, register, progress) -> str:
         progress(0.02, "Uploading to Sarvam")
         job = self.client.dubbing.create(
             source_language_code=source,
@@ -101,7 +124,13 @@ class SarvamDubber:
             job_name=video.stem,
         ).data
         self.client.dubbing.upload(job.upload_url, video, content_type="video/mp4")
-        self.client.dubbing.start(job_id=job.job_id)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "sarvam_job_id.txt").write_text(job.job_id)
+        try:
+            self.client.dubbing.start(job_id=job.job_id)
+        except ValidationError as error:
+            if not _start_was_submitted(error):
+                raise
         return job.job_id
 
     def collect(
