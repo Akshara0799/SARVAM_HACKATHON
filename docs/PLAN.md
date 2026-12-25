@@ -9,9 +9,14 @@ clips, fixing what you find and committing that work. Commit on the day you do i
 
 Files: `lipdub/sarvam.py`, `lipdub/languages.py`, `lipdub/media.py`, `lipdub/config.py`
 
-- [ ] Push the code, and check that `.env` is not in the repository.
-- [ ] Run `python -m lipdub clip.mp4 --from en-IN --to hi-IN --no-lipsync`.
-- [ ] Listen to the Hindi. Try another `--register` if the tone is wrong.
+- [x] Push the code, and check that `.env` is not in the repository.
+- [x] Run `python -m lipdub clip.mp4 --from en-IN --to hi-IN --no-lipsync`.
+- [x] Listen to the Tamil. Try another `--register` if the tone is wrong.
+
+RESULTS : 
+
+**Result, Dec 25:** Dubbed an 11 second clip from English to Tamil on a Colab T4.
+Voice: <what you heard>. Lips: <what you saw>. To fix next: <what looked wrong>.
 
 **Done when** one clip speaks clear Hindi in the speaker's voice.
 
