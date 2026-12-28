@@ -113,6 +113,28 @@ def test_speech_routes_return_503_without_key(client):
     assert synthesis.status_code == 503
 
 
+def test_transcription_route_forwards_audio_and_language(client, monkeypatch):
+    from app import config
+
+    class SpeechAI:
+        async def transcribe(self, audio, filename, language_code):
+            assert audio == b"synthetic audio"
+            assert filename == "question.webm"
+            assert language_code == "ta-IN"
+            return {"transcript": "வணக்கம்", "language_code": "ta-IN"}
+
+    monkeypatch.setattr(config.settings, "sarvam_api_key", "configured")
+    monkeypatch.setattr("app.main.get_ai_client", lambda: SpeechAI())
+    response = client.post(
+        "/speech/transcribe",
+        data={"language_code": "ta-IN"},
+        files={"file": ("question.webm", b"synthetic audio", "audio/webm")},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"transcript": "வணக்கம்", "language_code": "ta-IN"}
+
+
 def test_synthesis_route_uses_language_persona_and_returns_model(client, monkeypatch):
     from app import config
 
