@@ -6,6 +6,9 @@ another Indian language, in their own voice, with lips that match the new words.
 Built for the Sarvam AI Year-End Hackathon.
 Built in the **Open Initiative** track (Open Track, Your Idea).
 
+This project is stored in `TRAIL 1/` in the repository. From the cloned repository root, run
+`Set-Location "TRAIL 1"` before following the commands below. SkillSprint AI is in `TRAIL 2/`.
+
 ## How it works
 
 ```
@@ -26,7 +29,7 @@ Sarvam makes the voice. It has no lip sync product, so an open source model draw
 ## Run it on Colab (recommended)
 
 Lip sync needs an NVIDIA GPU. Open
-[the notebook](https://colab.research.google.com/github/Akshara0799/SARVAM_HACKATHON/blob/main/notebooks/lipdub_colab.ipynb),
+[the notebook](https://colab.research.google.com/github/Akshara0799/SARVAM_HACKATHON/blob/main/TRAIL%201/notebooks/lipdub_colab.ipynb),
 choose a T4 GPU, add `SARVAM_API_KEY` to Colab Secrets, and run the cells in order.
 
 ## Run it on your computer

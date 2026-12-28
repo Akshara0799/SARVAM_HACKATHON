@@ -15,7 +15,7 @@ Files: `lipdub/sarvam.py`, `lipdub/languages.py`, `lipdub/media.py`, `lipdub/con
 
 RESULTS : 
 
-**Result, Dec 25:** Dubbed an 11 second clip from English to Tamil on a Colab T4.
+**Result, Dec 25:** Dubbed an 11 second clip from English to Hindi on a Colab T4.
 Voice: <what you heard>. Lips: <what you saw>. To fix next: <what looked wrong>.
 
 **Done when** one clip speaks clear Hindi in the speaker's voice.
