@@ -91,8 +91,9 @@ a { color: var(--main); }
       </div>
       <label class="consent">
         <input type="checkbox" id="consent" required>
-        <span class="small">The person in this video agreed to have their voice cloned and their lips changed.</span>
+        <span class="small" id="consent-copy">The person in this video agreed to have their voice cloned and their lips changed.</span>
       </label>
+      <p class="small soft" id="mode-note" hidden></p>
       <p class="small soft" id="cost" aria-live="polite"></p>
       <p class="error" id="form-error" role="alert" hidden></p>
       <button class="main" id="submit">Dub video</button>
@@ -303,6 +304,12 @@ $("show-dub").onclick = () => play("dub");
       el("span", {}, NATIVE[code], ...(NATIVE[code] === name ? [] : [el("small", { textContent: name })])))));
   $("limits").textContent = `One person facing the camera, up to ${config.max_seconds} seconds.`;
   $("targets-label").textContent = `Dub into (up to ${config.max_targets})`;
+  if (!config.lipsync) {
+    $("consent-copy").textContent = "The person in this video agreed to have their voice cloned.";
+    $("mode-note").textContent =
+      "CPU-friendly mode: the voice and subtitles will be dubbed; original lip movements are kept.";
+    $("mode-note").hidden = false;
+  }
   document.querySelector('#targets input[value="hi-IN"]').checked = true;
   $("source").onchange = $("targets").onchange = refreshForm;
   if (!config.has_key) {

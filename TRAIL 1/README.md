@@ -34,17 +34,27 @@ choose a T4 GPU, add `SARVAM_API_KEY` to Colab Secrets, and run the cells in ord
 
 ## Run it on your computer
 
-You need Python 3.10 or newer and FFmpeg.
+You need Python 3.10 or newer and FFmpeg. The FastAPI server serves both the browser UI and API,
+so there is no separate frontend server or Node.js install.
 
-```bash
-python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
-pip install -r requirements-lipsync.txt              # no GPU? use requirements.txt
-cp .env.example .env                                 # then add your key
-uvicorn lipdub.server:app --port 8000                # open http://localhost:8000
+From the repository root, in Windows PowerShell:
+
+```powershell
+Set-Location "TRAIL 1"
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env  # Add SARVAM_API_KEY; keep LIPSYNC=off for CPU-only use.
+.\.venv\Scripts\python.exe -m uvicorn lipdub.server:app --reload --port 8001
 ```
 
-Without a GPU, set `LIPSYNC=off` in `.env`. You then get the new voice and subtitles, with the
-original lips. Lip sync also runs on a CPU, but it took about 4 seconds per frame on 4 cores.
+Open `http://127.0.0.1:8001`. Port 8001 lets Trail 1 run alongside SkillSprint AI on port 8000.
+With `LIPSYNC=off`, Sarvam creates the dubbed voice and subtitles, and the original lips remain
+unchanged. This is the local CPU-friendly mode.
+
+For lip sync, install `requirements-lipsync.txt`, set `LIPSYNC=on`, and use a GPU runtime such as
+the included Colab notebook. The first run downloads several GB of model weights. CPU inference
+is supported but very slow (about 4 seconds per frame on 4 cores).
 
 ### Command line
 
@@ -87,7 +97,8 @@ is marked as an AI-generated dub in its metadata. Tell your viewers too.
 | `docs/PLAN.md` | Day-by-day plan |
 | `docs/DEMO.md` | Demo video script and submission text |
 
-Run the tests with `pip install -r requirements-dev.txt && pytest`. They need no key or GPU.
+Run the tests with `.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt` and
+`.\.venv\Scripts\python.exe -m pytest`. They need no key or GPU.
 
 ## Licences
 
