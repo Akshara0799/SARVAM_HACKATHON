@@ -1,6 +1,6 @@
 # Sarvam AI Hackathon Projects
 
-This repository contains three independent prototypes built for the Sarvam AI
+This repository contains four independent prototypes built for the Sarvam AI
 Year-End Hackathon. Each project has its own purpose, dependencies, environment
 configuration, and run instructions; they are not one combined application.
 
@@ -11,12 +11,13 @@ configuration, and run instructions; they are not one combined application.
 | [`TRAIL 1/`](./TRAIL%201/) | Lip-sync dubbing for Indian languages | Uses Sarvam dubbing and speech services to translate a video, generate dubbed audio and subtitles, and optionally synchronize lip movements with MuseTalk. |
 | [`TRAIL 2/`](./TRAIL%202/) | SkillSprint AI | A learning studio with personalized roadmaps, lessons, an AI tutor, quizzes, voice questions, and learning progress. |
 | [`TRAIL 3/`](./TRAIL%203/) | AccentVerse | An English conversation and accent-learning MVP with accent exploration, turn-based conversation practice, recording, transcription comparison, and listening exercises. |
+| [`TRAIL 4/`](./TRAIL%204/) | LinguaVerse | A language learning app for 11 languages, with lessons, an AI conversation partner, speaking and listening practice, quizzes, and progress. |
 
 ## Requirements
 
 - Windows with PowerShell (commands below use PowerShell syntax)
 - Python 3.10 or newer
-- Node.js and npm for TRAIL 2 and TRAIL 3
+- Node.js and npm for TRAIL 2, TRAIL 3 and TRAIL 4
 - A Sarvam AI API key for live Sarvam features
 - FFmpeg for local video processing in TRAIL 1
 - An NVIDIA GPU is recommended for TRAIL 1 lip synchronization; CPU-friendly dubbing without lip sync is supported
@@ -77,10 +78,11 @@ Start the backend in one PowerShell terminal:
 
 ```powershell
 Set-Location "TRAIL 3\backend"
-if (-not (Test-Path .venv)) { py -m venv .venv }
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+python -m uvicorn app.main:app --reload --port 8000
 ```
 
 Start the frontend in a second terminal:
@@ -95,7 +97,31 @@ Open the Vite URL (normally [http://localhost:5173](http://localhost:5173)).
 The backend API documentation is at
 [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
 
-TRAIL 2 and TRAIL 3 both use ports `8000` and `5173` by default. Run one of
+### TRAIL 4 — LinguaVerse
+
+Start the backend in one PowerShell terminal:
+
+```powershell
+Set-Location "TRAIL 4\backend"
+if (-not (Test-Path .venv)) { py -m venv .venv }
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+```
+
+Start the frontend in a second terminal:
+
+```powershell
+Set-Location "TRAIL 4\frontend"
+npm install
+npm run dev
+```
+
+Open the Vite URL (normally [http://localhost:5173](http://localhost:5173)).
+The backend API documentation is at
+[http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
+
+TRAIL 2, TRAIL 3 and TRAIL 4 use ports `8000` and `5173` by default. Run one of
 those projects at a time, or configure different ports and update the matching
 frontend proxy. TRAIL 1 defaults to backend port `8001`.
 
@@ -107,14 +133,16 @@ appropriate backend/project directory:
 - TRAIL 1: `TRAIL 1\.env`
 - TRAIL 2: `TRAIL 2\backend\.env`
 - TRAIL 3: `TRAIL 3\backend\.env`
+- TRAIL 4: `TRAIL 4\backend\.env`
 
 The corresponding `.env.example` files document available settings. Never put
 a real key in frontend code, commit it, or share it publicly. Restart the
 backend after changing environment settings.
 
-TRAIL 2 and TRAIL 3 provide clearly identified development fallback behavior
-for some text features when no key is configured; speech features require live
-credentials. TRAIL 1 needs a Sarvam key for live dubbing.
+TRAIL 2 and TRAIL 4 provide development fallback behavior for some text
+features when no key is configured. TRAIL 3 labels its text fallback as
+development mode; its speech endpoints return a service-unavailable error
+without live credentials. TRAIL 1 needs a Sarvam key for live dubbing.
 
 ## Tests and production builds
 
@@ -146,6 +174,15 @@ Set-Location "..\frontend"
 npm run build
 ```
 
+TRAIL 4:
+
+```powershell
+Set-Location "TRAIL 4\backend"
+.\.venv\Scripts\python.exe -m pytest
+Set-Location "..\frontend"
+npm run build
+```
+
 ## Repository layout
 
 ```text
@@ -153,7 +190,8 @@ npm run build
 ├── README.md
 ├── TRAIL 1/   # Sarvam video dubbing and optional lip synchronization
 ├── TRAIL 2/   # SkillSprint AI learning studio
-└── TRAIL 3/   # AccentVerse English speaking practice
+├── TRAIL 3/   # AccentVerse English speaking practice
+└── TRAIL 4/   # LinguaVerse language learning app
 ```
 
 For implementation details, deployment notes, and limitations, see each
@@ -162,3 +200,4 @@ project's own README:
 - [TRAIL 1 documentation](./TRAIL%201/README.md)
 - [TRAIL 2 documentation](./TRAIL%202/README.md)
 - [TRAIL 3 documentation](./TRAIL%203/README.md)
+- [TRAIL 4 documentation](./TRAIL%204/README.md)
