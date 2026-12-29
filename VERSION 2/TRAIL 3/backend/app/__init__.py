@@ -1,0 +1,1 @@
+"""AccentVerse backend."""

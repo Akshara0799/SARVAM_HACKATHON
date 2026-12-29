@@ -18,18 +18,18 @@ AccentVerse is a hackathon-ready English conversation and accent-learning MVP wi
 Backend:
 
 ```powershell
-Set-Location "TRAIL 3\backend"
+Set-Location "VERSION 1\TRAIL 3\backend"
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 python -m uvicorn app.main:app --reload --port 8000
 ```
 
 Frontend:
 
 ```powershell
-Set-Location "TRAIL 3\frontend"
+Set-Location "VERSION 1\TRAIL 3\frontend"
 npm install
 npm run dev
 ```
